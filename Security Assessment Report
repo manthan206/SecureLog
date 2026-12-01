@@ -1,0 +1,339 @@
+SecureLog – Security Assessment Report
+INTERNSHIP TECHNICAL DOCUMENTATION · 2026
+Project: SecureLog – Security Log Analyzer & ML-Based Threat Detection Dashboard
+Assessment type: Application Security Assessment
+Assessment target: SecureLog
+Assessment approach: Defensive application review, functional testing, automated testing and Docker validation.
+This report evaluates SecureLog as a cybersecurity application. It documents its implemented security controls, identifies areas requiring improvement, assesses potential risks, and provides prioritized remediation recommendations.
+Assessment integrity: The report distinguishes between verified project behavior, design observations and potential risks. It does not claim that a vulnerability was exploited or that a penetration test was completed when no such evidence is available.
+1. Executive summary
+SecureLog was reviewed as a defensive security monitoring application. The assessment covered its log ingestion and parsing functionality, rule-based threat detection, machine learning anomaly detection, dashboard, API endpoints, PDF reporting, automated tests and Docker execution.
+The project demonstrates several useful security capabilities:
+Automated Apache access log analysis.
+Detection of suspicious login activity.
+Identification of SQL injection, XSS and directory traversal indicators.
+Monitoring of unusual HTTP response patterns.
+Machine learning-based anomaly identification using Isolation Forest.
+Centralized security alerts and PDF reporting.
+The application successfully passed 7 automated tests, and its backend was successfully executed inside a Docker container.
+The review also identified areas requiring improvement before production deployment, particularly access control, sensitive log-data handling, upload protection, detection accuracy and persistent database storage.
+Overall posture: Needs hardening before production use
+
+
+
+
+
+2. Assessment scope
+Area
+Assessment coverage
+Log ingestion
+Apache log upload and parsing
+Backend
+FastAPI application and API functionality
+Threat detection
+Rule-based security indicators
+Machine learning
+Isolation Forest anomaly detection
+Database
+SQLite event and alert storage
+Frontend
+Security dashboard and visualizations
+Reporting
+PDF security report generation
+Deployment
+Docker image and container execution
+Testing
+Automated Pytest suite
+
+Assessment boundaries
+The assessment focused on the SecureLog application and its documented implementation.
+Testing used synthetic Apache access log records.
+The application was tested in a local Windows development environment and Docker.
+No production infrastructure, external customer systems or live third-party environments were assessed.
+No claim of a completed penetration test or independent vulnerability scan is made.
+3. Assessment methodology
+The following activities formed the assessment methodology.
+Application review: Examined the project structure, technology stack, API design and security-related functionality.
+Input validation review: Reviewed log parsing and file-upload behavior.
+Detection validation: Tested repeated login failures and SQL injection indicators.
+Machine learning validation: Executed the anomaly detection test.
+API testing: Tested the root and health endpoints.
+Deployment validation: Built and executed the Docker container.
+Risk analysis: Evaluated potential confidentiality, integrity and availability impacts.
+Documentation: Recorded observations and proposed corrective measures.
+
+
+4. Technical findings
+The following findings are primarily design and implementation observations. They should not be interpreted as confirmed exploitable vulnerabilities.
+Finding F-01: Authentication and access control are not demonstrated
+Medium risk
+Affected asset: FastAPI backend and security dashboard.
+Description: The documented API design does not demonstrate an authentication or authorization mechanism for accessing security logs, alerts and reports.
+Evidence: The documented endpoints include /api/logs, /api/alerts, /api/ml-alerts and /api/generate-report. Authentication requirements are not specified.
+Technical observation: If these endpoints are accessible to unauthorized users on a network, sensitive security information could be exposed.
+Likelihood: Medium, if network-accessible.
+Impact: High.
+Overall risk: Medium for the current prototype; potentially High if deployed publicly without access controls.
+Recommendations:
+Implement user authentication.
+Add role-based access control.
+Restrict access to uploaded logs and generated reports.
+Protect sensitive API endpoints.
+Use HTTPS in deployed environments.
+Finding F-02: Sensitive information in uploaded logs
+Medium risk
+Affected asset: Log upload, database and reporting modules.
+Description: Web server logs can contain sensitive information, including session identifiers, personal data and request parameters.
+Evidence: SecureLog accepts Apache log files and stores parsed request information in SQLite. Its documentation advises users not to upload passwords, tokens or personal information.
+Technical observation: Sensitive information could be retained in the database or included in generated reports if present in uploaded records.
+Likelihood: Medium.
+Impact: High.
+Overall risk: Medium.
+Recommendations:
+Introduce sensitive-data masking before storage.
+Avoid storing unnecessary request parameters.
+Restrict access to database records.
+Define data-retention and deletion policies.
+Avoid including sensitive values in PDF reports.
+Finding F-03: File-upload and resource-exhaustion protection
+Medium risk
+Affected asset: POST /api/upload-logs.
+Description: File-upload functionality requires multiple layers of validation and resource protection.
+Evidence: The implemented upload workflow accepts .log files and has a 5 MB upload limit.
+Technical observation: File extension and size restrictions alone do not protect against repeated upload requests, malformed content or resource exhaustion.
+Likelihood: Medium.
+Impact: Medium.
+Overall risk: Medium.
+Recommendations:
+Validate file content and encoding, not just the extension.
+Add request rate limiting.
+Enforce processing time and memory limits.
+Reject malformed and excessively complex records.
+Apply safe error handling and logging.
+Finding F-04: Threat detection lacks demonstrated time-window correlation
+Medium risk
+Affected asset: backend/detection/detector.py.
+Description: The current repeated-login detection counts failed login events in the analyzed dataset. A rolling time-window correlation mechanism has not been demonstrated.
+Evidence: The project detects repeated failed login attempts using a threshold of three or more requests. Re-uploading the same sample log increased the stored event count from 14 to 28.
+Technical observation: Old events and duplicate uploads can influence detection results, potentially producing misleading alerts.
+Likelihood: Medium.
+Impact: Medium.
+Overall risk: Medium.
+Recommendations:
+Introduce time-window-based detection, such as five-minute intervals.
+Add event deduplication or upload identifiers.
+Maintain timestamps for every analyzed event.
+Separate historical and current alert calculations.
+Provide supporting evidence and confidence context for alerts.
+Finding F-05: Machine learning model validation limitations
+Medium risk
+Affected asset: backend/ml/anomaly_detector.py.
+Description: Isolation Forest identifies statistically unusual traffic, but its output does not establish that an event represents a confirmed attack.
+Evidence: The implementation uses traffic features such as total requests, unique endpoints, failed requests, 404 responses and server errors. The current prototype uses a small synthetic dataset for demonstration.
+Technical observation: Limited training and evaluation data may affect the reliability and generalizability of anomaly results.
+Likelihood: Medium.
+Impact: Medium.
+Overall risk: Medium.
+Recommendations:
+Evaluate the model using larger, labeled datasets.
+Measure precision, recall and F1-score.
+Compare Isolation Forest with additional algorithms.
+Tune the contamination parameter using validation data.
+Clearly distinguish statistical anomalies from confirmed threats.
+Finding F-06: Database persistence in Docker requires improvement
+Medium risk
+Affected asset: Docker deployment and SQLite database.
+Description: The current Docker execution does not demonstrate persistent storage through a mounted volume.
+Evidence: The Docker container was launched using docker run --name securelog-app -p 8000:8000 securelog, without a volume mount.
+Technical observation: Database files stored only inside the container's writable filesystem may be lost when the container is removed.
+Likelihood: Medium.
+Impact: High for stored security records.
+Overall risk: Medium.
+Recommendations:
+Mount a persistent Docker volume for SQLite data.
+Back up the database regularly.
+Test database recovery.
+Protect database files with appropriate filesystem permissions.
+Consider a managed database for larger deployments.
+5. Risk rating summary
+The following qualitative scale is used:
+Critical: Immediate corrective action.
+High: Urgent corrective action.
+Medium: Planned corrective action.
+Low: Improvement recommended.
+Informational: General observation.
+ID
+Finding
+Likelihood
+Impact
+Risk
+F-01
+Access control not demonstrated
+Medium
+High
+Medium
+F-02
+Sensitive log-data handling
+Medium
+High
+Medium
+F-03
+Upload/resource protection
+Medium
+Medium
+Medium
+F-04
+Missing time-window correlation
+Medium
+Medium
+Medium
+F-05
+ML validation limitations
+Medium
+Medium
+Medium
+F-06
+Docker database persistence
+Medium
+High
+Medium
+
+These are qualitative assessment ratings based on the prototype's documented design, not CVSS scores or results of exploitation.
+6. Security impact analysis
+Security property
+Potential impact
+Explanation
+Confidentiality
+Medium–High
+Unauthorized access or sensitive log retention could expose security information.
+Integrity
+Medium
+Improper access controls or database handling could affect the integrity of stored records.
+Availability
+Medium
+Repeated uploads or resource-intensive processing could affect service availability.
+Data protection
+Medium–High
+Logs and reports may contain sensitive information requiring protection.
+Business operations
+Medium
+Incorrect alerts, missing database records or unavailable monitoring could affect investigations.
+
+
+CIA triad analysis
+Confidentiality: Security logs, source IP addresses and suspicious request details should only be available to authorized users.
+Integrity: Log records and alert information should be protected against unauthorized modification or deletion.
+Availability: The application should remain operational during repeated uploads and should preserve important records across container restarts and replacement.
+7. Remediation and prioritization plan
+The following order is recommended.
+Priority
+Recommended improvement
+Target
+P1
+Authentication and role-based access
+Before network deployment
+P1
+Sensitive log-data masking
+Before handling real logs
+P1
+Persistent database storage and backups
+Before production use
+P2
+Upload validation and rate limiting
+Next development phase
+P2
+Time-window-based threat correlation
+Next development phase
+P2
+ML model evaluation using labeled datasets
+Before relying on ML alerts
+P3
+Improved monitoring and audit trails
+Future enhancement
+
+Recommended implementation roadmap
+Phase 1 – Security hardening
+Add authentication.
+Protect sensitive API routes.
+Implement secure upload validation.
+Mask sensitive information.
+Phase 2 – Detection improvement
+Add time-based detection.
+Reduce duplicate events.
+Improve alert evidence.
+Evaluate machine learning performance.
+Phase 3 – Deployment hardening
+Configure persistent Docker storage.
+Introduce automated database backups.
+Configure HTTPS and production CORS settings.
+Add operational monitoring.
+8. Testing and technical evidence
+The following results were obtained during project validation.
+Automated testing
+7/7
+All passed
+Pytest execution · Windows · Python 3.14.4
+Test
+Result
+API health endpoint
+Passed
+Root API endpoint
+Passed
+Repeated login failures
+Passed
+SQL injection indicator
+Passed
+ML anomaly detection
+Passed
+Valid Apache log parsing
+Passed
+Invalid Apache log parsing
+Passed
+
+Additional validation evidence
+Validation activity
+Observed result
+Log ingestion
+Synthetic Apache logs uploaded and parsed
+Threat detection
+Repeated login failure alert generated
+SQL indicator validation
+URL-encoded SQL pattern detected after parser/detector correction
+ML execution
+Anomaly detection returned successfully
+PDF generation
+Security report generated
+Docker build
+Image built successfully
+Docker execution
+Uvicorn started inside container
+HTTP response
+Root endpoint returned HTTP 200
+
+Docker evidence recorded:
+Uvicorn running on http://0.0.0.0:8000
+
+GET / HTTP/1.1 200 OK
+Testing limitation: The seven passing tests establish basic functional correctness for the tested cases. They do not establish that SecureLog is free of vulnerabilities or production-ready. A full security assessment would require additional negative tests, access-control tests, upload abuse tests, dependency scanning and deployment configuration review.
+9. Overall security posture
+SecureLog demonstrates a useful foundation for defensive security monitoring. Its combination of rule-based detection, machine learning anomaly analysis, visualization and PDF reporting provides a practical security analytics workflow.
+The assessment identified six improvement areas. None has been established as an actively exploited vulnerability through the available test evidence. However, the findings highlight important safeguards required before the platform handles real organizational logs or is exposed to external users.
+The highest priorities are access control, sensitive-data protection and persistent storage. Detection accuracy and upload protection should also be improved before the application is used for operational security decisions.
+
+10. Conclusion
+The SecureLog assessment provided practical experience in application security review, log analysis, threat detection, machine learning validation, API testing, risk classification and Docker-based deployment.
+The project successfully demonstrated its core functionality through seven passing automated tests and successful container execution.
+The assessment also showed that implementing security detection features is only one part of building a secure application. Access management, data protection, validation, reliable storage and continuous testing are equally important.
+With the recommended improvements, SecureLog can be developed into a more reliable and secure security monitoring platform.
+11. References
+SecureLog source repository: https://github.com/manthan206/SecureLog
+OWASP Application Security Verification Standard (ASVS): https://owasp.org/www-project-application-security-verification-standard/
+OWASP Top 10: https://owasp.org/www-project-top-ten/
+NIST Cybersecurity Framework: https://www.nist.gov/cyberframework
+Scikit-learn Isolation Forest documentation: https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html
+
+Report prepared by: Manthan Mahakal
+Project: SecureLog – Security Log Analyzer & Threat Detection Dashboard
+Report category: Internship Security Assessment Documentation
+Assessment date: 1 December 2026
+
