@@ -1,0 +1,245 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureLog | Security Operations Dashboard</title>
+
+    <link rel="stylesheet" href="css/style.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+
+<div class="app-container">
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">S</div>
+            <div>
+                <h2>SecureLog</h2>
+                <span>THREAT INTELLIGENCE</span>
+            </div>
+        </div>
+
+        <div class="nav-heading">MAIN MENU</div>
+
+        <nav>
+            <a href="#" class="nav-link active">▦ Dashboard</a>
+            <a href="#alerts" class="nav-link">⚠ Security Alerts</a>
+            <a href="#logs" class="nav-link">▤ Log Explorer</a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="system-status">
+                <span class="status-dot"></span>
+                <span>System Monitoring</span>
+                <strong>Active</strong>
+            </div>
+            <p>SecureLog v1.0.0</p>
+        </div>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <h1>Security Overview</h1>
+                <p>Monitor, analyze and investigate security events.</p>
+            </div>
+
+            <div class="topbar-right">
+                <span class="live-status">
+                    <span class="status-dot"></span> LIVE MONITORING
+                </span>
+                <button class="refresh-btn" onclick="loadDashboard()">
+                    ↻ Refresh
+                </button>
+            </div>
+        </header>
+
+        <section class="welcome-section">
+            <div>
+                <h2>Security Operations Center</h2>
+                <p>Your centralized security log analysis platform.</p>
+            </div>
+
+            <button class="primary-btn" onclick="runDetection()">
+                ⚡ Run Threat Detection
+            </button>
+            <button class="refresh-btn" onclick="downloadReport()">
+    ↓ Download PDF Report
+</button>
+        </section>
+
+        <section class="stats-grid">
+
+            <div class="stat-card">
+                <div class="stat-label">TOTAL LOG EVENTS</div>
+                <div class="stat-value" id="totalLogs">0</div>
+                <div class="stat-note">Stored log records</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-label">TOTAL THREATS</div>
+                <div class="stat-value" id="totalThreats">0</div>
+                <div class="stat-note">Detected security alerts</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-label">CRITICAL ALERTS</div>
+                <div class="stat-value" id="criticalAlerts">0</div>
+                <div class="stat-note">Critical severity events</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-label">UNIQUE SOURCE IPs</div>
+                <div class="stat-value" id="uniqueIPs">0</div>
+                <div class="stat-note">Distinct log sources</div>
+            </div>
+
+        </section>
+
+        <section class="charts-grid">
+
+            <div class="panel">
+                <div class="panel-header">
+                    <h3>HTTP Response Activity</h3>
+                    <span>By status code</span>
+                </div>
+                <div class="chart-container">
+                    <canvas id="activityChart"></canvas>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <h3>Threat Severity</h3>
+                    <span>Alert distribution</span>
+                </div>
+                <div class="chart-container">
+                    <canvas id="severityChart"></canvas>
+                </div>
+            </div>
+
+        </section>
+
+        <section class="panel upload-panel">
+            <div class="panel-header">
+                <h3>Upload Security Logs</h3>
+                <span>Apache access logs (.log)</span>
+            </div>
+
+            <div class="upload-area">
+                <input type="file" id="logFile" accept=".log">
+                <button class="primary-btn" onclick="uploadLogs()">
+                    Upload Log File
+                </button>
+            </div>
+
+            <p id="uploadMessage" class="message"></p>
+        </section>
+
+        <section class="panel" id="alerts">
+            <div class="panel-header">
+                <h3>Recent Security Alerts</h3>
+                <span id="alertCount">0 alerts</span>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Source IP</th>
+                            <th>Threat Type</th>
+                            <th>Severity</th>
+                            <th>Description</th>
+                            <th>Detected At</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="alertsTable">
+                        <tr>
+                            <td colspan="5">Loading alerts...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel" id="logs">
+            <div class="panel-header">
+                <h3>Recent Log Events</h3>
+                <span>Latest 10 records</span>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Source IP</th>
+                            <th>Method</th>
+                            <th>Endpoint</th>
+                            <th>Status</th>
+                            <th>Timestamp</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="logsTable">
+                        <tr>
+                            <td colspan="5">Loading logs...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+<section class="panel" id="ml-alerts">
+    <div class="panel-header">
+        <h3>ML Anomaly Detection</h3>
+        <button class="primary-btn" onclick="runMLAnalysis()">
+            Run ML Analysis
+        </button>
+    </div>
+
+    <p class="ml-description">
+        Unusual source IP activity identified using Isolation Forest.
+        These results indicate statistical anomalies, not confirmed attacks.
+    </p>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Source IP</th>
+                    <th>Anomaly Score</th>
+                    <th>Total Requests</th>
+                    <th>Unique Endpoints</th>
+                    <th>Failed Requests</th>
+                </tr>
+            </thead>
+
+            <tbody id="mlAlertsTable">
+                <tr>
+                    <td colspan="5">No ML analysis performed yet.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+
+        <footer>
+            SecureLog © 2026 | Security Log Analyzer & Threat Detection Dashboard
+        </footer>
+
+    </main>
+</div>
+
+<script src="js/charts.js"></script>
+<script src="js/app.js"></script>
+
+</body>
+</html>
